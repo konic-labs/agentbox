@@ -129,7 +129,7 @@ def filter_by_pass_rate(
     selected: list[Task] = []
     for task in tasks:
         ok, n = rates.get(task.task_id, (0, 0))
-        if n < min_samples:
+        if n <= 0 or n < min_samples:
             if keep_unseen:
                 selected.append(task)
             continue
