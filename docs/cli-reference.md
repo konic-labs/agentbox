@@ -962,6 +962,7 @@ $ agentbox bench compare [OPTIONS] {a} {b}
 **Options**:
 
 * `--fail-on-regression <float>`: Exit 1 if success drops by more than X
+* `--require-hash-match`: Reject reports without matching content hashes
 * `--help`: Show this message and exit.
 
 ## `agentbox generate`

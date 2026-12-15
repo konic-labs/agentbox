@@ -107,7 +107,8 @@ change in success rate, a **bootstrap 95% confidence interval** of the mean
 per-task delta, wins, losses and ties, an exact **sign-test p-value**, and the
 regressed tasks. With `--fail-on-regression X`, it exits 1 when success drops
 by more than X, which makes a simple CI gate. It warns when suite ids or
-content hashes differ.
+content hashes differ or are missing. Add `--require-hash-match` to exit 2
+when either content hash is missing or the hashes differ.
 
 The single-GPU verl run from the [verl guide](integrations/verl.md#results), compared with its base model:
 
