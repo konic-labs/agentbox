@@ -202,21 +202,11 @@ def iter_trajectories(
 
 
 def completed_samples(path: str | Path) -> set[tuple[str, int]]:
-    """``(task_id, sample_index)`` pairs present in a JSONL file (for resume)."""
+    """``(task_id, sample_index)`` pairs of readable trajectories (for resume)."""
     path = Path(path)
-    done: set[tuple[str, int]] = set()
     if not path.exists():
-        return done
-    with _open_text(path, "rt") as fh:
-        for line in fh:
-            if not line.strip():
-                continue
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue  # torn last line after a crash
-            done.add((str(row.get("task_id")), int(row.get("sample_index", 0))))
-    return done
+        return set()
+    return {(traj.task_id, traj.sample_index) for traj in _iter_jsonl(path)}
 
 
 def write_jsonl(trajs: Iterable[Trajectory], path: str | Path) -> Path:
