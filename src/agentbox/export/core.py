@@ -185,12 +185,16 @@ def _dpo(
             stats.skipped_groups += 1
             continue
         prompt, chosen = _prompt_split(best)
-        _, rejected = _prompt_split(worst)
+        rejected_prompt, rejected = _prompt_split(worst)
+        tools = best.tools or []
+        if not chosen or not rejected or prompt != rejected_prompt or tools != (worst.tools or []):
+            stats.skipped_groups += 1
+            continue
         row = {
             "prompt": prompt,
             "chosen": chosen,
             "rejected": rejected,
-            "tools": best.tools or [],
+            "tools": tools,
             "metadata": {
                 "task_id": best.task_id,
                 "chosen_reward": best.reward,

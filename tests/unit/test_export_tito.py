@@ -76,6 +76,24 @@ def test_chat_and_filters(tmp_path: Path) -> None:
         export(trajs, "nope", tmp_path / "x")
 
 
+@pytest.mark.parametrize("different", ["prompt", "tools", "no_assistant"])
+def test_dpo_does_not_pair_incompatible_completions(tmp_path: Path, different: str) -> None:
+    best = _traj("a", 0, 1.0)
+    worst = _traj("a", 1, 0.0)
+    if different == "prompt":
+        worst.messages[1].content = "do a different task"
+    elif different == "tools":
+        worst.tools = None
+    else:
+        worst.messages = worst.messages[:2]
+
+    out = tmp_path / "dpo.jsonl"
+    stats = export([best, worst], "dpo", out)
+
+    assert stats.rows == 0 and stats.skipped_groups == 1
+    assert out.read_text() == ""
+
+
 def test_dpo_grpo_tokens_sharegpt_art(tmp_path: Path) -> None:
     trajs = [_traj("a", 0, 1.0), _traj("a", 1, 0.0), _traj("c", 0, 0.0), _traj("c", 1, 0.0)]
     dpo = export(trajs, "dpo", tmp_path / "dpo.jsonl")
