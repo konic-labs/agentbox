@@ -6,6 +6,7 @@ import gzip
 import io
 import json
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import IO, Any
 
@@ -15,6 +16,7 @@ from agentbox.rl.stats import group_advantages, is_zero_variance
 from agentbox.trajectory.schema import Trajectory
 from agentbox.trajectory.tokens import iter_turn_samples, trace_from_messages
 from agentbox.types import MessageRole
+from agentbox.utils.io import atomic_open_binary
 
 
 class ExportFilter(BaseModel):
@@ -62,11 +64,20 @@ def available_formats() -> list[str]:
     return sorted(_REGISTRY)
 
 
-def _open_out(path: Path) -> IO[str]:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.suffix == ".gz":
-        return io.TextIOWrapper(gzip.open(path, "wb"), encoding="utf-8")
-    return path.open("w", encoding="utf-8")
+@contextmanager
+def _open_out(path: Path) -> Iterator[IO[str]]:
+    with atomic_open_binary(path) as raw:
+        if path.suffix == ".gz":
+            with io.TextIOWrapper(
+                gzip.GzipFile(filename=path.name, mode="wb", fileobj=raw), encoding="utf-8"
+            ) as text:
+                yield text
+        else:
+            text = io.TextIOWrapper(raw, encoding="utf-8")
+            try:
+                yield text
+            finally:
+                text.detach()  # atomic_open_binary owns the underlying file
 
 
 def export(
