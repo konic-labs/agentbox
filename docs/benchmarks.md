@@ -51,7 +51,7 @@ agentbox bench run suites/coding-v1 --models-file models.yaml --probe --resume
 | --- | --- |
 | `--profile`, `--student id=MODEL@URL`, `--models-file`, `--model` | Which models to run (several are allowed; without any, every profile in `agentbox.yaml` except the teacher) |
 | `-c/--concurrency`, `--n`, `--limit` | Override concurrency, samples per task, number of tasks |
-| `--resume` | Skip rollouts already present in the output directory |
+| `--resume` | Skip rollouts already present after checking that the selected suite matches the stored snapshot |
 | `--fail-fast` | Stop a model's run at its first infrastructure failure |
 | `--probe` | Check chat + tool calling for each model before running |
 | `--strict` | Refuse on integrity mismatch |

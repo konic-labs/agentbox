@@ -39,7 +39,7 @@ def load_suite(path: str | Path) -> BenchmarkSuite:
     return BenchmarkSuite(root=root, manifest=manifest, tasks=tasks)
 
 
-def save_suite(suite: BenchmarkSuite, path: str | Path) -> Path:
+def save_suite(suite: BenchmarkSuite, path: str | Path, *, inline_files: bool = False) -> Path:
     """Write suite pack to directory (suite.json + tasks/)."""
     root = Path(path).resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -47,8 +47,12 @@ def save_suite(suite: BenchmarkSuite, path: str | Path) -> Path:
     tasks_dir.mkdir(parents=True, exist_ok=True)
 
     for task in suite.tasks:
-        # starter files go to files/ (text or binary); task.json stays slim
-        task.save_dir(tasks_dir / task.task_id)
+        task_dir = tasks_dir / task.task_id
+        if inline_files:
+            # Preserve the exact text/binary distinction in the audited task.
+            task.save_json(task_dir / "task.json")
+        else:
+            task.save_dir(task_dir)
 
     # Serialize agent without custom_tools
     m = suite.manifest.model_copy(deep=True)
@@ -105,11 +109,8 @@ def create_suite_from_tasks(
 
 
 def snapshot_suite(suite: BenchmarkSuite, dest: str | Path) -> Path:
-    """Copy frozen suite into results for audit."""
-    dest_p = Path(dest)
-    if suite.root and suite.root.is_dir():
-        if dest_p.exists():
-            shutil.rmtree(dest_p)
-        shutil.copytree(suite.root, dest_p)
-        return dest_p
-    return save_suite(suite, dest_p)
+    """Write the selected in-memory suite to results for audit."""
+    dest = Path(dest)
+    if dest.exists():
+        shutil.rmtree(dest)
+    return save_suite(suite, dest, inline_files=True)

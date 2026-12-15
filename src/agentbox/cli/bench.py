@@ -233,6 +233,7 @@ def bench_run(
     from agentbox.benchmark.schema import BenchmarkRunConfig, ModelUnderTest
     from agentbox.cli._common import resolve_model
     from agentbox.config import ModelConfig
+    from agentbox.errors import BenchmarkError
     from agentbox.model.base import ModelResponse
     from agentbox.model.mock import MockModelClient
     from agentbox.version import __version__
@@ -286,24 +287,27 @@ def bench_run(
             if any(not r.ok for r in results):
                 fail(f"probe failed for {mut.model_id}", code=EXIT_INFRA)
 
-    report = asyncio.run(
-        BenchmarkRunner(
-            BenchmarkRunConfig(
-                suite=suite,
-                models=models,
-                concurrency=concurrency,
-                n_per_task=n,
-                save_trajectories=save_trajectories,
-                output_dir=out,
-                strict_integrity=strict,
-                fail_fast=fail_fast,
-                resume=resume,
-                progress=progress and not st.json and not st.quiet,
-                tags={"agentbox": __version__},
-            ),
-            model_clients=clients,
-        ).run()
-    )
+    try:
+        report = asyncio.run(
+            BenchmarkRunner(
+                BenchmarkRunConfig(
+                    suite=suite,
+                    models=models,
+                    concurrency=concurrency,
+                    n_per_task=n,
+                    save_trajectories=save_trajectories,
+                    output_dir=out,
+                    strict_integrity=strict,
+                    fail_fast=fail_fast,
+                    resume=resume,
+                    progress=progress and not st.json and not st.quiet,
+                    tags={"agentbox": __version__},
+                ),
+                model_clients=clients,
+            ).run()
+        )
+    except BenchmarkError as exc:
+        fail(str(exc))
 
     def human() -> None:
         ks = sorted({k for r in report.leaderboard for k in r if k.startswith("pass@")})
