@@ -7,6 +7,7 @@ import random
 from typing import Any
 
 from agentbox.benchmark.schema import BenchmarkReport, ComparisonResult
+from agentbox.errors import SuiteIntegrityError
 
 
 def _binom_two_sided(k: int, n: int) -> float:
@@ -53,13 +54,15 @@ def compare_reports(
     warnings: list[str] = []
     if a.suite_id != b.suite_id:
         warnings.append(f"suite_id differs: {a.suite_id!r} vs {b.suite_id!r}")
-    hash_match = (a.suite_content_hash or "") == (b.suite_content_hash or "")
+    hash_a, hash_b = a.suite_content_hash, b.suite_content_hash
+    hash_match = bool(hash_a) and hash_a == hash_b
     if not hash_match:
-        warnings.append(
-            f"content_hash differs: {a.suite_content_hash!r} vs {b.suite_content_hash!r}"
-        )
+        mismatch = f"content_hash differs: {hash_a!r} vs {hash_b!r}"
+        if not hash_a or not hash_b:
+            mismatch = "content_hash missing from one or both reports"
         if require_hash_match:
-            warnings.append("require_hash_match=True: comparison may be unfair")
+            raise SuiteIntegrityError(mismatch)
+        warnings.append(mismatch)
 
     a_models = {m.model_id: m for m in a.models}
     b_models = {m.model_id: m for m in b.models}

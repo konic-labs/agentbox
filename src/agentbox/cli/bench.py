@@ -401,12 +401,22 @@ def bench_compare(
         float | None,
         typer.Option("--fail-on-regression", help="Exit 1 if success drops by more than X"),
     ] = None,
+    require_hash_match: Annotated[
+        bool,
+        typer.Option("--require-hash-match", help="Reject reports without matching content hashes"),
+    ] = False,
 ) -> None:
     """Paired per-task comparison with bootstrap CI and sign test."""
     from agentbox.benchmark.compare import compare_reports
     from agentbox.benchmark.schema import BenchmarkReport
+    from agentbox.errors import SuiteIntegrityError
 
-    res = compare_reports(BenchmarkReport.load(a), BenchmarkReport.load(b))
+    try:
+        res = compare_reports(
+            BenchmarkReport.load(a), BenchmarkReport.load(b), require_hash_match=require_hash_match
+        )
+    except SuiteIntegrityError as exc:
+        fail(str(exc))
 
     def human() -> None:
         for w in res.warnings:
