@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from agentbox.benchmark.loader import snapshot_suite
+from agentbox.benchmark.loader import load_suite, snapshot_suite
 from agentbox.benchmark.report import ReportBuilder, build_leaderboard
 from agentbox.benchmark.schema import (
     BenchmarkReport,
@@ -18,6 +18,7 @@ from agentbox.benchmark.schema import (
     ModelUnderTest,
 )
 from agentbox.config import RolloutConfig
+from agentbox.errors import SuiteIntegrityError
 from agentbox.model.base import ModelClient
 from agentbox.runner.parallel import ParallelRunner
 from agentbox.trajectory.io import DirectorySink, iter_trajectories
@@ -48,8 +49,23 @@ class BenchmarkRunner:
 
         out = Path(cfg.output_dir)
         out.mkdir(parents=True, exist_ok=True)
-        if not (cfg.resume and (out / "suite_snapshot").exists()):
-            snapshot_suite(suite, out / "suite_snapshot")
+        agent = suite.manifest.agent.model_copy(update={"custom_tools": [], "drop_tools_prob": 0.0})
+        manifest = suite.manifest.model_copy(update={"agent": agent})
+        effective_suite = suite.model_copy(update={"manifest": manifest}).freeze()
+        snapshot = out / "suite_snapshot"
+        if cfg.resume and snapshot.exists():
+            previous = load_suite(snapshot).freeze()
+            if previous.manifest.content_hash != effective_suite.manifest.content_hash:
+                raise SuiteIntegrityError(
+                    "cannot resume with different suite content; use a new output directory"
+                )
+        else:
+            models = out / "models"
+            if cfg.resume and models.is_dir() and any(models.iterdir()):
+                raise SuiteIntegrityError(
+                    "cannot resume without a suite snapshot; use a new output directory"
+                )
+            snapshot_suite(effective_suite, snapshot)
 
         started = datetime.now(UTC)
         model_reports = []
@@ -61,7 +77,7 @@ class BenchmarkRunner:
             report_id=str(uuid.uuid4()),
             suite_id=suite.manifest.suite_id,
             suite_version=suite.manifest.version,
-            suite_content_hash=suite.manifest.content_hash,
+            suite_content_hash=effective_suite.manifest.content_hash,
             agentbox_version=__version__,
             started_at=started,
             finished_at=datetime.now(UTC),
