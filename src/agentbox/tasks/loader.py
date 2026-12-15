@@ -82,10 +82,11 @@ def iter_tasks(
     def emit(task: Task) -> Iterator[Task]:
         if split is not None and task.split != split:
             return
-        if dedupe and task.task_id in seen:
-            logger.warning("duplicate task_id %r skipped", task.task_id)
-            return
-        seen.add(task.task_id)
+        if dedupe:
+            if task.task_id in seen:
+                logger.warning("duplicate task_id %r skipped", task.task_id)
+                return
+            seen.add(task.task_id)
         yield task
 
     for src in sources:
