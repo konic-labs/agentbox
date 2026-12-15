@@ -184,16 +184,15 @@ class BenchmarkReport(BaseModel):
     )
 
     def save_json(self, path: str | Path) -> None:
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(self.model_dump_json(indent=2), encoding="utf-8")
+        from agentbox.utils.io import atomic_write_text
+
+        atomic_write_text(path, self.model_dump_json(indent=2))
 
     def save_markdown(self, path: str | Path) -> None:
         from agentbox.benchmark.report import render_markdown
+        from agentbox.utils.io import atomic_write_text
 
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(render_markdown(self), encoding="utf-8")
+        atomic_write_text(path, render_markdown(self))
 
     @classmethod
     def load(cls, path: str | Path) -> BenchmarkReport:
