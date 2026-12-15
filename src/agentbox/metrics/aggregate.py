@@ -50,8 +50,8 @@ class MetricsAccumulator:
     def __init__(self) -> None:
         self.n = 0
         self.successes = 0
-        self._reward_sum = 0.0
-        self._reward_sq = 0.0
+        self._reward_mean = 0.0
+        self._reward_m2 = 0.0
         self._steps = 0
         self._tools = 0
         self._tool_errors = 0
@@ -68,8 +68,10 @@ class MetricsAccumulator:
         self.n += 1
         ok = t.final_status == FinalStatus.SUCCESS
         self.successes += ok
-        self._reward_sum += t.reward
-        self._reward_sq += t.reward * t.reward
+        # Online variance avoids subtracting nearly equal large squared rewards.
+        delta = t.reward - self._reward_mean
+        self._reward_mean += delta / self.n
+        self._reward_m2 += delta * (t.reward - self._reward_mean)
         self._steps += t.metrics.steps
         self._tools += t.metrics.tool_calls
         self._tool_errors += sum(1 for r in t.tool_call_records if r.is_error)
@@ -99,8 +101,7 @@ class MetricsAccumulator:
         n = self.n
         if n == 0:
             return AggregateMetrics()
-        mean_r = self._reward_sum / n
-        var = max(0.0, self._reward_sq / n - mean_r * mean_r)
+        var = max(0.0, self._reward_m2 / n)
         durs = sorted(self._durations)
 
         def pct(q: float) -> float:
@@ -121,7 +122,7 @@ class MetricsAccumulator:
         return AggregateMetrics(
             n=n,
             success_rate=self.successes / n,
-            mean_reward=mean_r,
+            mean_reward=self._reward_mean,
             reward_std=math.sqrt(var),
             mean_steps=self._steps / n,
             mean_tool_calls=self._tools / n,
