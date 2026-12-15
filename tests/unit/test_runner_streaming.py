@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 import math
 from pathlib import Path
@@ -131,6 +132,30 @@ async def test_run_to_sink_resume(tmp_path: Path, fake_rollout: dict[str, Any]) 
     assert again.skipped == 4 and again.n == 2
     assert sorted(fake_rollout["calls"]) == [("a", 2), ("b", 2)]
     assert len(list(iter_trajectories(path))) == 6
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+@pytest.mark.parametrize("torn_tail", [False, True])
+async def test_jsonl_append_separates_unterminated_record(
+    tmp_path: Path, compressed: bool, torn_tail: bool
+) -> None:
+    path = tmp_path / ("trajs.jsonl.gz" if compressed else "trajs.jsonl")
+    first = _traj("a").to_json()
+    original = first + '\n{"task_id":' if torn_tail else first
+    payload = original.encode()
+    path.write_bytes(gzip.compress(payload) if compressed else payload)
+
+    sink = JsonlSink(path)
+    try:
+        await sink.write(_traj("b"))
+    finally:
+        await sink.close()
+
+    assert [(t.task_id, t.sample_index) for t in iter_trajectories(path)] == [
+        ("a", 0),
+        ("b", 0),
+    ]
+    assert completed_samples(path) == {("a", 0), ("b", 0)}
 
 
 async def test_streaming_memory_is_flat(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
