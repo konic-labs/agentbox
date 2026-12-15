@@ -37,6 +37,20 @@ def _open_text(path: Path, mode: str) -> IO[str]:
     return path.open(mode, encoding="utf-8")
 
 
+def _needs_append_separator(path: Path) -> bool:
+    try:
+        with path.open("rb") as fh:
+            if fh.seek(0, 2) == 0:
+                return False
+            if path.suffix == ".gz":
+                # A blank line is harmless and avoids decompressing the existing stream.
+                return True
+            fh.seek(-1, 2)
+            return fh.read(1) != b"\n"
+    except FileNotFoundError:
+        return False
+
+
 class JsonlSink:
     """Append trajectories to a JSONL (optionally ``.jsonl.gz``) file.
 
@@ -48,6 +62,7 @@ class JsonlSink:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        self._needs_separator = append and _needs_append_separator(self.path)
         self._fh: IO[str] | None = _open_text(self.path, "at" if append else "wt")
         self.count = 0
 
@@ -58,6 +73,9 @@ class JsonlSink:
         with self._lock:
             if self._fh is None:
                 raise RuntimeError("sink is closed")
+            if self._needs_separator:
+                self._fh.write("\n")
+                self._needs_separator = False
             self._fh.write(line)
             self._fh.write("\n")
             self._fh.flush()
