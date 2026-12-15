@@ -22,6 +22,7 @@ from agentbox.model.base import ModelClient
 from agentbox.runner.parallel import ParallelRunner
 from agentbox.trajectory.io import DirectorySink, iter_trajectories
 from agentbox.trajectory.schema import Trajectory
+from agentbox.utils.io import atomic_write_text
 from agentbox.version import __version__
 
 logger = logging.getLogger("agentbox.benchmark")
@@ -141,5 +142,5 @@ class BenchmarkRunner:
             await stream.aclose()
         public: dict[str, Any] = mut.model.model_dump(mode="json")
         report = builder.build(public, wall_clock_s=time.monotonic() - t0)
-        (mdir / "model_report.json").write_text(report.model_dump_json(indent=2), encoding="utf-8")
+        atomic_write_text(mdir / "model_report.json", report.model_dump_json(indent=2))
         return report
