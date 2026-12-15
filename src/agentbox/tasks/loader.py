@@ -49,17 +49,18 @@ def _iter_parquet(path: Path, strict: bool) -> Iterator[Task]:
         import pyarrow.parquet as pq
     except ImportError as exc:  # pragma: no cover - optional dependency
         raise TaskValidationError("reading parquet needs pyarrow (pip install pyarrow)") from exc
+    row_number = 0
     for batch in pq.ParquetFile(path).iter_batches(batch_size=256):
         for row in batch.to_pylist():
-            data = row.get("task") if isinstance(row.get("task"), (str, dict)) else row
-            if isinstance(data, str):
-                data = json.loads(data)
+            row_number += 1
             try:
-                yield Task.model_validate(data)
-            except Exception as exc:
+                raw = row.get("task")
+                data = json.loads(raw) if isinstance(raw, str) else raw
+                yield Task.model_validate(data if isinstance(raw, (str, dict)) else row)
+            except ValueError as exc:
                 if strict:
-                    raise TaskValidationError(f"{path}: {exc}") from exc
-                logger.warning("skipping invalid task row in %s: %s", path, exc)
+                    raise TaskValidationError(f"{path}:{row_number}: {exc}") from exc
+                logger.warning("skipping invalid task row in %s:%d: %s", path, row_number, exc)
 
 
 def iter_tasks(
