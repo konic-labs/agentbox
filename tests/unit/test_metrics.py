@@ -27,3 +27,19 @@ def test_aggregate() -> None:
     assert m.success_rate == 0.5
     assert m.mean_reward == 0.5
     assert m.by_task["a"]["n"] == 2
+
+
+def test_reward_std_preserves_spread_with_large_reward_offsets() -> None:
+    trajs = [
+        Trajectory(
+            task_id="quality",
+            run_id=str(i),
+            messages=[],
+            reward=reward,
+            final_status=FinalStatus.SUCCESS,
+        )
+        for i, reward in enumerate((1_000_000_000.0, 1_000_000_001.0))
+    ]
+    result = aggregate_trajectories(iter(trajs))
+    assert result.mean_reward == 1_000_000_000.5
+    assert result.reward_std == 0.5
