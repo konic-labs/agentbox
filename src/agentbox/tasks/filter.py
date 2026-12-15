@@ -44,11 +44,18 @@ def filter_tasks(
             continue
         if language is not None and meta.get("language") != language:
             continue
-        est = meta.get("estimated_steps")
-        if min_estimated_steps is not None and (est is None or int(est) < min_estimated_steps):
-            continue
-        if max_estimated_steps is not None and (est is None or int(est) > max_estimated_steps):
-            continue
+        if min_estimated_steps is not None or max_estimated_steps is not None:
+            raw_estimate = meta.get("estimated_steps")
+            if raw_estimate is None:
+                continue
+            try:
+                est = int(raw_estimate)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if min_estimated_steps is not None and est < min_estimated_steps:
+                continue
+            if max_estimated_steps is not None and est > max_estimated_steps:
+                continue
         if tag_set is not None:
             task_tags = set(meta.get("tags") or [])
             if require_all_tags:
